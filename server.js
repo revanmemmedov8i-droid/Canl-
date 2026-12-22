@@ -153,9 +153,6 @@ function handleMessage(msg, version) {
   const text = (msg.message?.runs || []).map((r) => r.text || '').join('').trim();
   const user = msg.authorName?.simpleText || 'Naməlum';
   const userId = msg.authorExternalChannelId || user;
-  const isMod = (msg.authorBadges || []).some((b) =>
-    ['OWNER', 'MODERATOR'].includes(b.liveChatAuthorBadgeRenderer?.icon?.iconType));
-
   if (/^!skip$/i.test(text) && isMod) return advance();
 
   const m = text.match(/^!sr\s+(.+)$/i);
