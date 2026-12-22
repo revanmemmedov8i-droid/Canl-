@@ -60,7 +60,22 @@ function onYouTubeIframeAPIReady() {
       // Brauzer səsli başlamağa icazə vermirsə, səssiz başlat və düyməni göstər
       onAutoplayBlocked: () => { player.mute(); player.playVideo(); $('sound').hidden = false; },
       onStateChange: (e) => {
-        if (e.data === YT.PlayerState.ENDED) next();
+  if (e.data === YT.PlayerState.ENDED) {
+    next();
+  }
+
+  if (e.data === YT.PlayerState.PAUSED) {
+    setTimeout(() => {
+      if (current && player.getPlayerState() === YT.PlayerState.PAUSED) {
+        player.playVideo();
+      }
+    }, 500);
+  }
+
+  if (e.data === YT.PlayerState.BUFFERING) {
+    console.log('Mahnı yüklənir...');
+  }
+},
         // Özbaşına dayanarsa, 1 saniyə sonra davam etdir
         if (e.data === YT.PlayerState.PAUSED) setTimeout(() => {
           if (current && player.getPlayerState() === YT.PlayerState.PAUSED) player.playVideo();
