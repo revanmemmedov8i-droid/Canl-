@@ -67,7 +67,11 @@ function onYouTubeIframeAPIReady() {
           if (current && player.getPlayerState() === YT.PlayerState.PAUSED) player.playVideo();
         }, 1000);
       },
-      onError: () => next(), // video embed olunmursa, növbətiyə keç
+      onError: (e) => {
+  console.error('YouTube Player xətası:', e.data);
+  $('status').textContent = 'YouTube xəta kodu: ' + e.data;
+  next();
+},
     },
   });
 }
