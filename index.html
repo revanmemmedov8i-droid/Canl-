@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="az">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mahnı sifarişi</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, sans-serif; background: #000; color: #fff; min-height: 100vh; display: grid; place-content: center; }
+  .stage { position: relative; width: min(100vw, 177.78vh); aspect-ratio: 16/9; overflow: hidden; container-type: inline-size;
+           background: linear-gradient(#1d4d8f, #0b1d3a); text-shadow: 0 2px 6px #000c; }
+  .stage iframe, #cover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border: 0; }
+  /* Videonun üstünü örtən fon: yalnız səs eşidilir.
+     Öz şəkliniz üçün SEKIL_LINKI yerinə şəklin birbaşa linkini yazın */
+  #bg { position: absolute; inset: 0; background: url('SEKIL_LINKI') center/cover, linear-gradient(#1d4d8f, #3f78b8 55%, #0b1d3a); }
+  .box { position: absolute; z-index: 1; pointer-events: none; }
+  .now { top: 6%; left: 4%; width: 52%; }
+  .side { top: 6%; right: 4%; width: 34%; }
+  .by { bottom: 5%; left: 4%; width: 52%; display: flex; align-items: center; gap: 2cqw; }
+  .hint { bottom: 6%; right: 4%; font-size: 2.2cqw; font-weight: 700; }
+  .label { font-size: 1.7cqw; letter-spacing: .2em; font-weight: 700; color: #ffe2b0; }
+  h1 { font-size: 3.6cqw; line-height: 1.15; margin: .8cqw 0; }
+  h2 { font-size: 2.5cqw; color: #ffe2b0; margin-bottom: 1cqw; }
+  #artist { font-size: 2.4cqw; font-weight: 700; }
+  #avatar { width: 15cqw; height: 15cqw; border-radius: 50%; border: .35cqw solid #ffc078; object-fit: cover; }
+  #who { font-size: 3.6cqw; font-weight: 800; overflow-wrap: anywhere; }
+  ol { list-style: none; font-size: 1.8cqw; font-weight: 700; }
+  li { margin-bottom: .8cqw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  li:first-child { color: #ffc078; }
+  b.sr { color: #ffc078; }
+  .bar { display: flex; gap: 8px; align-items: center; padding: 8px; flex-wrap: wrap; }
+  button { font-size: 16px; padding: 10px 18px; border: 0; border-radius: 8px; cursor: pointer; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div id="player"></div><img id="cover" alt="" hidden><div id="bg"></div>
+  <div class="box now"><div class="label">İNDİ SƏSLƏNİR</div><h1 id="title">Mahnı gözlənilir</h1><div id="artist"></div></div>
+  <div class="box side"><h2>Mahnı sırası</h2><ol id="queue"></ol></div>
+  <div class="box by" id="by" hidden><img id="avatar" alt="" referrerpolicy="no-referrer"><div><div class="label">SİFARİŞ VERƏN</div><div id="who"></div></div></div>
+  <div class="box hint"><b class="sr">!sr</b> mahnı adı yazaraq sifariş verin</div>
+</div>
+<div class="bar">
+  <button id="sound" hidden>🔊 Səsi aç</button>
+  <button id="skip">⏭ Keç</button>
+  <span id="status"></span>
+</div>
+<script src="https://www.youtube.com/iframe_api"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const key = new URLSearchParams(location.search).get('key') || '';
+let player, ready = false, current = null, loadedId = null;
+
+function onYouTubeIframeAPIReady() {
+  player = new YT.Player('player', {
+    width: '100%', height: '100%',
+    playerVars: { autoplay: 1, playsinline: 1, rel: 0, origin: location.origin },
+    events: {
+      onReady: () => { ready = true; player.unMute(); player.setVolume(100); play(); },
+      // Brauzer səsli başlamağa icazə vermirsə, səssiz başlat və düyməni göstər
+      onAutoplayBlocked: () => { player.mute(); player.playVideo(); $('sound').hidden = false; },
+      onStateChange: (e) => {
+        if (e.data === YT.PlayerState.ENDED) next('ended');
+        // Özbaşına dayanarsa, 1 saniyə sonra davam etdir
+        if (e.data === YT.PlayerState.PAUSED) setTimeout(() => {
+          if (current && player.getPlayerState() === YT.PlayerState.PAUSED) player.playVideo();
+        }, 1000);
+      },
+      onError: (e) => next('error', e.data), // video oynamırsa
+    },
+  });
+}
+
+function play() {
+  if (!current) {
+    loadedId = null;
+    if (ready) player.stopVideo();
+    return;
+  }
+  if (ready && loadedId !== current.id) {
+    loadedId = current.id;
+    $('cover').hidden = true;
+    player.loadVideoById(current.videoId);
+  }
+}
+
+async function next(reason, code = '') {
+  if (!current) return;
+  const r = await fetch(`/api/next?id=${current.id}&reason=${reason}&code=${code}&key=${encodeURIComponent(key)}`, { method: 'POST' });
+  if (!r.ok) $('status').textContent = 'Açar səhvdir: ünvanın sonuna ?key=ŞİFRƏ yazın';
+  else refresh();
+}
+
+function item(text) {
+  const li = document.createElement('li');
+  li.textContent = text;
+  return li;
+}
+
+async function refresh() {
+  try {
+    const s = await (await fetch('/api/state')).json();
+    current = s.current;
+    $('status').textContent = (s.live ? '🔴 ' : '⚪ ') + s.status;
+    $('title').textContent = current ? current.title : 'Mahnı gözlənilir';
+    $('artist').textContent = current ? current.artist : '';
+    $('by').hidden = !current;
+    if (current) {
+      $('who').textContent = current.user;
+      $('avatar').hidden = !current.avatar;
+      if (current.avatar) $('avatar').src = current.avatar;
+      $('cover').src = current.thumbnail;
+    }
+    $('cover').hidden = !current || loadedId === current.id;
+    $('queue').replaceChildren(...(s.queue.length
+      ? s.queue.slice(0, 6).map((q, i) => item(`${i + 1}. ${q.user}: ${q.title}`))
+      : [item('Sıra boşdur')]));
+    play();
+  } catch {
+    $('status').textContent = 'Serverlə əlaqə yoxdur';
+  }
+}
+
+$('sound').onclick = () => { player.unMute(); player.setVolume(100); player.playVideo(); $('sound').hidden = true; };
+$('skip').onclick = () => next('skip');
+// ?auto=1 (OBS üçün): aşağıdakı düymələr gizlənir
+if (new URLSearchParams(location.search).get('auto') === '1') document.querySelector('.bar').hidden = true;
+refresh();
+setInterval(refresh, 4000);
+</script>
+</body>
+</html>
