@@ -60,7 +60,13 @@ function onYouTubeIframeAPIReady() {
       onReady: () => { ready = true; player.unMute(); player.setVolume(100); play(); },
       // Brauzer səsli başlamağa icazə vermirsə, səssiz başlat və düyməni göstər
       onAutoplayBlocked: () => { player.mute(); player.playVideo(); $('sound').hidden = false; },
-      onStateChange: (e) => { if (e.data === YT.PlayerState.ENDED) next(); },
+      onStateChange: (e) => {
+        if (e.data === YT.PlayerState.ENDED) next();
+        // Özbaşına dayanarsa, 1 saniyə sonra davam etdir
+        if (e.data === YT.PlayerState.PAUSED) setTimeout(() => {
+          if (current && player.getPlayerState() === YT.PlayerState.PAUSED) player.playVideo();
+        }, 1000);
+      },
       onError: () => next(), // video embed olunmursa, növbətiyə keç
     },
   });
